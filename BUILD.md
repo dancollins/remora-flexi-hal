@@ -121,11 +121,13 @@ shutdown).
 Flashing at 0x08000000 replaces the UF2 bootloader. To restore it, see the main
 README.
 
-The firmware console is USART1 (PA9/PA10, 115200 baud), the same UART the Pi
-uses for flashing. On the Pi:
+The firmware console is USART1 (PA9/PA10, 115200 baud 8N1), the same UART the
+Pi uses for flashing. `stm32flash` leaves the port at 8E1, so set 8N1
+explicitly or the output is garbled. On the Pi:
 
 ```sh
-stty -F /dev/ttyAMA0 115200 raw -echo; cat /dev/ttyAMA0   # then run ~/reset_flexi in another shell
+stty -F /dev/ttyAMA0 115200 cs8 -parenb -cstopb raw -echo
+cat /dev/ttyAMA0   # then run ~/reset_flexi in another shell
 ```
 
 A healthy boot ends with `## Entering IDLE state`.
