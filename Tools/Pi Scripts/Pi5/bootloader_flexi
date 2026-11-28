@@ -1,16 +1,24 @@
 #!/bin/bash
+# Lines are looked up by name, so this works whatever number the kernel gives
+# the Pi 5's GPIO chip (gpiochip4 on older kernels, gpiochip0 on newer ones).
+BOOT0=GPIO18
+NRST=GPIO17
 
 echo "Entering bootloader..."
 
-#Serial port needs to be open when toggling GPIOs to get board to enter serial bootloader
+# Serial port needs to be open when toggling GPIOs to get board to enter serial bootloader
 stty -F /dev/ttyAMA0 115200
 read -t 5 < /dev/ttyAMA0 &
 
-gpioset gpiochip4 18=1
+gpioset $BOOT0=1 &                   # hold BOOT0 high
+BOOT0_PID=$!
 sleep 1
-gpioset gpiochip4 17=0
+gpioset $NRST=0 &                    # hold MCU in reset
+NRST_PID=$!
 sleep 1
-gpioget gpiochip4 17 > /dev/null
+kill $NRST_PID; wait $NRST_PID 2>/dev/null
+gpioget $NRST > /dev/null            # release reset -> MCU boots into ROM bootloader
 sleep 1
-gpioget gpiochip4 18 > /dev/null
+kill $BOOT0_PID; wait $BOOT0_PID 2>/dev/null
+gpioget $BOOT0 > /dev/null           # release BOOT0
 sleep 2

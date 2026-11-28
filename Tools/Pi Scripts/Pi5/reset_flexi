@@ -1,7 +1,12 @@
 #!/bin/bash
+# Lines are looked up by name, so this works whatever number the kernel gives
+# the Pi 5's GPIO chip (gpiochip4 on older kernels, gpiochip0 on newer ones).
+NRST=GPIO17
 
 echo "Resetting board..."
-gpioset gpiochip4 17=0
+gpioset $NRST=0 &                    # hold MCU in reset
+NRST_PID=$!
 sleep 1
-gpioget gpiochip4 17 > /dev/null
+kill $NRST_PID; wait $NRST_PID 2>/dev/null
+gpioget $NRST > /dev/null            # release reset -> MCU boots normally
 echo "Done!"
