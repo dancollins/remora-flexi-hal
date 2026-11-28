@@ -85,6 +85,18 @@ if(REMORA_OPT)
     set_source_files_properties(${REMORA_SOURCES} PROPERTIES COMPILE_OPTIONS "${REMORA_OPT}")
 endif()
 
+# Optional build-time overrides for the step pulse timing (see configuration.h)
+set(STEP_LEN_TICKS "" CACHE STRING "Base periods STEP is held high (default from configuration.h)")
+set(STEP_SPACE_TICKS "" CACHE STRING "Min base periods STEP is low (default from configuration.h)")
+foreach(opt STEP_LEN_TICKS STEP_SPACE_TICKS)
+    if(NOT "${${opt}}" STREQUAL "")
+        if(NOT "${${opt}}" MATCHES "^[1-9][0-9]*$")
+            message(FATAL_ERROR "${opt} must be a positive integer, got '${${opt}}'")
+        endif()
+        target_compile_definitions(firmware PRIVATE ${opt}=${${opt}})
+    endif()
+endforeach()
+
 target_link_libraries(firmware
     mbed-baremetal
     mbed-storage-sd

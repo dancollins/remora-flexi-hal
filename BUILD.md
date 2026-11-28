@@ -7,7 +7,7 @@ container, so the same steps work on Linux, macOS, Windows and GitHub Actions.
 The sources in `Firmware/FirmwareSource/Remora-OS5` are compiled in place. The
 Mbed CE build itself (CMake project, board target, configuration and container)
 lives in `Firmware/FirmwareSource/Remora-CE`. The older Mbed Studio project in
-`Remora-OS5` is left as it was.
+`Remora-OS5` is still there and builds the same sources.
 
 ## Quick start (Docker)
 
@@ -78,6 +78,21 @@ container builds.
 |---|---|---|
 | `-DREMORA_OPT=-O2` | `-Os` | Optimisation for the Remora sources only. Mbed CE itself stays at its Release profile (`-Os`). |
 | `-DFLEXIHAL_UF2=ON` | `OFF` | Link at 0x08010000, after the UF2 bootloader, instead of 0x08000000. Untested, and no `.uf2` conversion is set up. |
+| `-DSTEP_LEN_TICKS=n` | 1 | Base-thread periods STEP is held high (8.33 µs each at 120 kHz) |
+| `-DSTEP_SPACE_TICKS=n` | 1 | Minimum base-thread periods STEP is low between pulses |
+
+The maximum step rate per joint is `120000 / (STEP_LEN_TICKS + STEP_SPACE_TICKS)`,
+60 kHz with the defaults. Set `STEP_TICKS` in `LinuxCNC/Components/Flexi/flexi.h`
+to the same sum and rebuild the component (`sudo halcompile --install flexi.c`),
+so LinuxCNC never asks for more than the firmware can output. Update the
+firmware and the component together: with new firmware and an old component,
+LinuxCNC can command up to 120 kHz, and fast moves get following errors. CI
+artifacts have the step length in their name (`…-steplen1`).
+
+Step pulse widths are nominal. Each edge is written from the base-thread
+interrupt, which can occasionally be held off, so a single pulse can be a few
+µs shorter or longer. With the defaults, the shortest pulse measured on a
+FlexiHAL was 5.5 µs and the median about 8 µs.
 
 ## GitHub Actions
 
@@ -85,7 +100,7 @@ container builds.
 on every push or pull request that touches the firmware. It uploads
 `firmware.bin`, `.hex`, `.elf` and `SHA256SUMS` as a build artifact, and lists
 the checksums in the run summary. Use **Run workflow** on the Actions tab to
-build with a different optimisation level.
+build with a different optimisation level or step pulse length.
 
 ## Flashing
 

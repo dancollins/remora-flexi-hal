@@ -1,5 +1,10 @@
 #include "stepgen.h"
 
+// makePulses() counts these down to zero; 0 would leave STEP high forever.
+static_assert(STEP_LEN_TICKS >= 1, "STEP_LEN_TICKS must be at least 1");
+static_assert(STEP_SPACE_TICKS >= 1, "STEP_SPACE_TICKS must be at least 1");
+static_assert(DIR_SETUP_TICKS >= 1, "DIR_SETUP_TICKS must be at least 1");
+
 
 /***********************************************************************
                 MODULE CONFIGURATION AND CREATION FROM JSON     
@@ -48,6 +53,10 @@ Stepgen::Stepgen(int32_t threadFreq, int jointNumber, std::string step, std::str
 	this->isEnabled = false;
 	this->isForward = false;
     this->lastDir = !this->isForward;
+	this->isStepping = false;
+	this->stepPending = false;
+	this->highTicks = 0;
+	this->holdoffTicks = 0;
 }
 
 
@@ -59,7 +68,9 @@ void Stepgen::update()
 
 void Stepgen::updatePost()
 {
-	this->stopPulses();
+	// Intentionally empty. STEP used to be cleared here, a few hundred CPU cycles
+	// after it was raised in update(), giving ~1-2us pulses that depended on clock
+	// speed and module count. Pulses are now timed in base periods in makePulses().
 }
 
 void Stepgen::slowUpdate()
@@ -69,59 +80,63 @@ void Stepgen::slowUpdate()
 
 void Stepgen::makePulses()
 {
-	int32_t stepNow = 0;
-
 	this->isEnabled = ((*(this->ptrJointEnable) & this->mask) != 0);
 
-	if (this->isEnabled == true)  												// this Step generator is enables so make the pulses
+	if (!this->isEnabled)
 	{
-		this->frequencyCommand = *(this->ptrFrequencyCommand);            		// Get the latest frequency command via pointer to the data source
-		this->DDSaddValue = this->frequencyCommand * this->frequencyScale;		// Scale the frequency command to get the DDS add value
-		stepNow = this->DDSaccumulator;                           				// Save the current DDS accumulator value
-		this->DDSaccumulator += this->DDSaddValue;           	  				// Update the DDS accumulator with the new add value
-		stepNow ^= this->DDSaccumulator;                          				// Test for changes in the low half of the DDS accumulator
-		stepNow &= (1L << this->stepBit);                         				// Check for the step bit
-		//this->rawCount = this->DDSaccumulator >> this->stepBit;   				// Update the position raw count
-
-		if (this->DDSaddValue > 0)												// The sign of the DDS add value indicates the desired direction
-		{
-			this->isForward = true;
-		}
-		else //if (this->DDSaddValue < 0)
-		{
-			this->isForward = false;
-		}
-
-        if (this->lastDir != this->isForward)
-        {
-            //Direction has changed, flip dir pin and do not step this iteration to give some setup time. At a 160kHz base thread freq, this should be about 6.25us, at 120kHz 8.33us (1 period). JMC servos requre 6us. TODO - make hold time configurable.
-            this->lastDir = this->isForward;
-            this->directionPin->set(this->isForward);             		// Set direction pin
-        }
-		else if (stepNow)
-		{
-			/*
-            this->stepPin->set(true);										// Raise step pin
-			*(this->ptrFeedback) = this->DDSaccumulator;                     // Update position feedback via pointer to the data receiver
-			this->isStepping = true;
-            */
-
-            this->stepPin->set(true);										// Raise step pin - A4988 / DRV8825 stepper drivers only need 200ns setup time
-            if (this->isForward)
-            {
-                this->rawCount++;
-            }
-            else
-            {
-                this->rawCount--;
-            }
-            *(this->ptrFeedback) = this->rawCount;							// Update position feedback via pointer to the data receiver
-			this->isStepping = true;
-
-		}
+		this->stopPulses();
+		this->stepPending = false;
+		this->highTicks = 0;
+		this->holdoffTicks = 0;
+		return;
 	}
 
+	// --- Pulse timers, counted in whole base-thread periods ---
+	if (this->holdoffTicks) --this->holdoffTicks;
+	if (this->highTicks && --this->highTicks == 0)
+	{
+		this->stopPulses();										// end of the step pulse
+		if (this->holdoffTicks < STEP_SPACE_TICKS) this->holdoffTicks = STEP_SPACE_TICKS;
+	}
 
+	// --- DDS: always accumulate so the output rate tracks the command ---
+	this->frequencyCommand = *(this->ptrFrequencyCommand);
+	this->DDSaddValue = this->frequencyCommand * this->frequencyScale;
+	int32_t stepNow = this->DDSaccumulator;
+	this->DDSaccumulator += this->DDSaddValue;
+	stepNow ^= this->DDSaccumulator;
+	stepNow &= (1L << this->stepBit);
+	if (stepNow) this->stepPending = true;
+
+	// A zero command keeps the last direction. LinuxCNC sends zero whenever the
+	// joint is inside its deadband, and treating that as a reversal would flip
+	// DIR, drop a pending step and add hold-off for no reason.
+	if (this->DDSaddValue > 0) this->isForward = true;
+	else if (this->DDSaddValue < 0) this->isForward = false;
+
+	// --- Direction change: only with STEP low and hold time elapsed, then setup time ---
+	if (this->lastDir != this->isForward)
+	{
+		this->stepPending = false;		// drop it; feedback is the real step count, so LinuxCNC corrects
+		if (!this->isStepping && this->holdoffTicks == 0)
+		{
+			this->lastDir = this->isForward;
+			this->directionPin->set(this->isForward);
+			if (this->holdoffTicks < DIR_SETUP_TICKS) this->holdoffTicks = DIR_SETUP_TICKS;
+		}
+		return;
+	}
+
+	// --- Emit a step if one is due and timing allows ---
+	if (this->stepPending && !this->isStepping && this->holdoffTicks == 0)
+	{
+		this->stepPending = false;
+		this->stepPin->set(true);
+		this->isStepping = true;
+		this->highTicks = STEP_LEN_TICKS;
+		if (this->isForward) this->rawCount++; else this->rawCount--;
+		*(this->ptrFeedback) = this->rawCount;					// feedback = steps actually output
+	}
 }
 
 

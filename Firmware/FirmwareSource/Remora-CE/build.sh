@@ -24,7 +24,7 @@ fi
 # Forget options from earlier runs, so each build gets only the defaults plus
 # what is passed on this command line (-U runs before the -D options in "$@").
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-    -UREMORA_OPT -UFLEXIHAL_UF2 "$@"
+    -UREMORA_OPT -UFLEXIHAL_UF2 -USTEP_LEN_TICKS -USTEP_SPACE_TICKS "$@"
 cmake --build build
 
 mkdir -p out

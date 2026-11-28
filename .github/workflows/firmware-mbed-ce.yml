@@ -18,6 +18,11 @@ on:
         type: choice
         options: ['-Os', '-O2', '-O3']
         default: '-Os'
+      step_len_ticks:
+        description: 'Base periods STEP is held high (1 = 8.33 us at 120 kHz). Keep STEP_TICKS in flexi.h equal to LEN + SPACE.'
+        type: choice
+        options: ['1', '2', '3']
+        default: '1'
 
 permissions:
   contents: read
@@ -37,8 +42,10 @@ jobs:
         env:
           # Passed through the environment, never pasted into the script.
           REMORA_OPT: ${{ inputs.remora_opt || '-Os' }}
+          STEP_LEN_TICKS: ${{ inputs.step_len_ticks || '1' }}
         run: |
-          docker run --rm -v "$PWD":/work remora-ce "-DREMORA_OPT=$REMORA_OPT"
+          docker run --rm -v "$PWD":/work remora-ce \
+            "-DREMORA_OPT=$REMORA_OPT" "-DSTEP_LEN_TICKS=$STEP_LEN_TICKS"
 
       - name: Checksums
         run: |
@@ -52,7 +59,9 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: remora-flexihal-mbed-ce-${{ github.sha }}
+          # The step length is in the name: the LinuxCNC component's STEP_TICKS
+          # (flexi.h) must equal STEP_LEN_TICKS + STEP_SPACE_TICKS (SPACE is 1 here).
+          name: remora-flexihal-mbed-ce-${{ github.sha }}-steplen${{ inputs.step_len_ticks || '1' }}
           path: |
             Firmware/FirmwareSource/Remora-CE/out/firmware.bin
             Firmware/FirmwareSource/Remora-CE/out/firmware.hex

@@ -828,7 +828,7 @@ void update_freq(void *arg, long period)
 		}
 
 		// calculate frequency limit
-		max_freq = PRU_base_freq; // step pulses now happen in a single base thread interval, we do not need to divide.
+		max_freq = PRU_base_freq / STEP_TICKS; // each step occupies STEP_TICKS base periods (high + low)
 
 		// check for user specified frequency limit parameter
 		if (data->maxvel[i] <= 0.0)

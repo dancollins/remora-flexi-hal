@@ -26,5 +26,6 @@ const char PV_NAMES[VARIABLES][12] = {"SPINDLE_ENC"};
 #define STEP_OFFSET (1L << (STEPBIT - 1))
 
 #define PRU_BASEFREQ 140000 // Base freq of the PRU stepgen in Hz
+#define STEP_TICKS 2 // base periods per step = STEP_LEN_TICKS + STEP_SPACE_TICKS in firmware configuration.h
 
 #endif

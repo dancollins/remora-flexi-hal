@@ -10,6 +10,25 @@
 #define STEPBIT     		22            	// bit location in DDS accum
 #define STEP_MASK   		  (1L<<STEPBIT)
 
+// Step pulse timing, in BASE THREAD PERIODS (1 period = 8.33us at 120kHz).
+// Max step rate per axis = PRU_BASEFREQ / (STEP_LEN_TICKS + STEP_SPACE_TICKS).
+//   1 / 1  -> 8.3us high,  8.3us low, 60kHz max
+//   2 / 1  -> 16.7us high, 8.3us low, 40kHz max
+// These are nominal. Each edge is written from the base thread ISR, so an edge
+// can be late by however long the ISR is held off (e.g. the __disable_irq()
+// buffer copy in RemoraComms), which shortens or lengthens that pulse. With
+// 1 / 1 the shortest pulse measured on a FlexiHAL was 5.5us (median ~8us).
+// STEP_TICKS in the LinuxCNC flexi component (flexi.h) must equal LEN + SPACE.
+#ifndef STEP_LEN_TICKS
+#define STEP_LEN_TICKS      1               // periods STEP is held high
+#endif
+#ifndef STEP_SPACE_TICKS
+#define STEP_SPACE_TICKS    1               // min periods STEP is low before the next pulse or a DIR change
+#endif
+#ifndef DIR_SETUP_TICKS
+#define DIR_SETUP_TICKS     1               // min periods between a DIR change and the next STEP
+#endif
+
 #define JSON_BUFF_SIZE	    10000			// Jason dynamic buffer size
 
 #define JOINTS			    5				// Number of joints - set this the same as LinuxCNC HAL compenent. Max 8 joints
