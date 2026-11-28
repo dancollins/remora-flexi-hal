@@ -31,7 +31,7 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
 
@@ -57,7 +57,7 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           # The step length is in the name: the LinuxCNC component's STEP_TICKS
           # (flexi.h) must equal STEP_LEN_TICKS + STEP_SPACE_TICKS (SPACE is 1 here).
