@@ -1,0 +1,3 @@
+[submodule "Firmware/FirmwareSource/Remora-CE/mbed-os"]
+	path = Firmware/FirmwareSource/Remora-CE/mbed-os
+	url = https://github.com/mbed-ce/mbed-os.git

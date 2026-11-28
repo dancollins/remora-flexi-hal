@@ -1,0 +1,5 @@
+# Shell scripts run inside the Linux build container and on the Pi, so they
+# must keep LF line endings even when checked out on Windows (core.autocrlf).
+*.sh text eol=lf
+Tools/Pi?Scripts/** text eol=lf
+Firmware/FirmwareSource/Remora-CE/docker/Dockerfile text eol=lf

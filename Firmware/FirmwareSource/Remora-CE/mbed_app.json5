@@ -1,0 +1,24 @@
+{
+    // Mbed CE equivalent of Remora-OS5/mbed_app.json (FLEXIHAL section).
+    // Default: linked at 0x08000000, same as the Mbed Studio binary in FirmwareBin/
+    // and what Tools/Pi Scripts/flash_flexi (stm32flash) writes. This replaces the
+    // UF2 bootloader. See mbed_app_uf2.json5 to keep the bootloader instead.
+    "target_overrides": {
+        "*": {
+            "target.application-profile": "bare-metal",
+            "target.c_lib": "std",
+            "target.printf_lib": "std",
+            "platform.stdio-baud-rate": 115200,
+            "platform.stdio-convert-newlines": false,
+            "target.stdio_uart_tx": "PA_9",
+            "target.stdio_uart_rx": "PA_10"
+        },
+        "FLEXIHAL": {
+            // SD card pins, same as main.cpp passes to SDBlockDevice
+            "sd.spi-mosi": "PB_5",
+            "sd.spi-miso": "PB_4",
+            "sd.spi-clk": "PB_3",
+            "sd.spi-cs": "PB_10"
+        }
+    }
+}

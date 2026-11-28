@@ -1,0 +1,60 @@
+name: Firmware (Mbed CE)
+
+on:
+  push:
+    paths:
+      - 'Firmware/FirmwareSource/**'
+      - '.github/workflows/firmware-mbed-ce.yml'
+      - '.gitmodules'
+  pull_request:
+    paths:
+      - 'Firmware/FirmwareSource/**'
+      - '.github/workflows/firmware-mbed-ce.yml'
+      - '.gitmodules'
+  workflow_dispatch:
+    inputs:
+      remora_opt:
+        description: 'Optimisation for the Remora sources'
+        type: choice
+        options: ['-Os', '-O2', '-O3']
+        default: '-Os'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Build container
+        run: docker build -t remora-ce Firmware/FirmwareSource/Remora-CE/docker
+
+      - name: Build firmware
+        env:
+          # Passed through the environment, never pasted into the script.
+          REMORA_OPT: ${{ inputs.remora_opt || '-Os' }}
+        run: |
+          docker run --rm -v "$PWD":/work remora-ce "-DREMORA_OPT=$REMORA_OPT"
+
+      - name: Checksums
+        run: |
+          # SHA256SUMS is written by build.sh (inside the container, as root)
+          {
+            echo '### Firmware'
+            echo '```'
+            cat Firmware/FirmwareSource/Remora-CE/out/SHA256SUMS
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: remora-flexihal-mbed-ce-${{ github.sha }}
+          path: |
+            Firmware/FirmwareSource/Remora-CE/out/firmware.bin
+            Firmware/FirmwareSource/Remora-CE/out/firmware.hex
+            Firmware/FirmwareSource/Remora-CE/out/firmware.elf
+            Firmware/FirmwareSource/Remora-CE/out/SHA256SUMS

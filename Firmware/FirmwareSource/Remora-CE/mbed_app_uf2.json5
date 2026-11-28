@@ -1,0 +1,27 @@
+{
+    // Same as mbed_app.json5, but linked at 0x08010000 to sit after the 64 KiB
+    // Expatria UF2 bootloader (the address Remora-OS5/mbed_app.json asks for).
+    // Selected with -DFLEXIHAL_UF2=ON. Converting the .bin to .uf2 is up to you
+    // (e.g. Microsoft's uf2conv.py); this build has not been tested with the bootloader.
+    "target_overrides": {
+        "*": {
+            "target.application-profile": "bare-metal",
+            "target.c_lib": "std",
+            "target.printf_lib": "std",
+            "platform.stdio-baud-rate": 115200,
+            "platform.stdio-convert-newlines": false,
+            "target.stdio_uart_tx": "PA_9",
+            "target.stdio_uart_rx": "PA_10"
+        },
+        "FLEXIHAL": {
+            // SD card pins, same as main.cpp passes to SDBlockDevice
+            "sd.spi-mosi": "PB_5",
+            "sd.spi-miso": "PB_4",
+            "sd.spi-clk": "PB_3",
+            "sd.spi-cs": "PB_10",
+            "target.memory_bank_config": {
+                "ROM": { "start": 0x08010000, "size": 0x70000 }
+            }
+        }
+    }
+}

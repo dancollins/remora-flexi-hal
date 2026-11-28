@@ -15,7 +15,7 @@ The uf2 bootloader can be found here if you want to restore it:
 
 https://github.com/Expatria-Technologies/tinyuf2/releases
 
-Firmware must be built with Mbed Studio with the 'FLEXIHAL' target, and the 'Release' configuration must be selected. A pre-compiled binary is provided in the FirmwareBin directory for convenience. 
+Firmware is built with Mbed CE in a Docker container; see [BUILD.md](BUILD.md). A pre-compiled binary is provided in the FirmwareBin directory for convenience.
 
 
 ## Changes
